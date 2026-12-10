@@ -1,5 +1,5 @@
 ####
-# This Dockerfile is used in order to build a container that runs the Quarkus application in native (no JVM) mode.
+# This Containerfile is used in order to build a container that runs the Quarkus application in native (no JVM) mode.
 #
 # Before building the container image run:
 #
@@ -7,11 +7,11 @@
 #
 # Then, build the image with:
 #
-# docker build -f src/main/docker/Dockerfile.native -t quarkus/bgg .
+# podman build -f src/main/docker/Containerfile.native -t quarkus/bgg .
 #
 # Then run the container using:
 #
-# docker run -i --rm -p 8080:8080 quarkus/bgg
+# podman run -i --rm -p 8080:8080 quarkus/bgg
 #
 # The ` registry.access.redhat.com/ubi10/ubi-minimal:10.3` base image is based on UBI 9.
 # To use UBI 8, switch to `quay.io/ubi8/ubi-minimal:8.10`.

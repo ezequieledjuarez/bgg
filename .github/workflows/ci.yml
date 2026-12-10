@@ -1,4 +1,4 @@
-## A basic GitHub Actions workflow for your Quarkus application.
+## CI build for the bgg products service. Podman-only: no Docker daemon is used by the project.
 
 name: CI build
 
@@ -21,5 +21,21 @@ jobs:
           distribution: temurin
           cache: maven
 
+      - name: Install Podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman
+
+      - name: Start Podman socket
+        run: |
+          rm -f /tmp/podman.sock
+          sudo podman system service --time=0 unix:///tmp/podman.sock >/tmp/podman.log 2>&1 &
+          for i in $(seq 1 30); do [ -S /tmp/podman.sock ] && break; sleep 1; done
+          sudo chmod 666 /tmp/podman.sock
+          test -S /tmp/podman.sock
+
       - name: Build
+        env:
+          DOCKER_HOST: unix:///tmp/podman.sock
+          TESTCONTAINERS_RYUK_DISABLED: "true"
         run: ./mvnw verify -B

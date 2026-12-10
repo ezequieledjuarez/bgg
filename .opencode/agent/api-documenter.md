@@ -1,0 +1,1 @@
+../../../bgg-platform/.opencode/agent/api-documenter.md

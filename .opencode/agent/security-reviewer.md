@@ -1,0 +1,1 @@
+../../../bgg-platform/.opencode/agent/security-reviewer.md

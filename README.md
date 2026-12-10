@@ -1,79 +1,85 @@
 # bgg
 
-This project uses Quarkus, the Supersonic Subatomic Java Framework.
+Quarkus 4.0.1 products service on Java 25, part of a Podman-only microservices portfolio.
 
-If you want to learn more about Quarkus, please visit its website: <https://quarkus.io/>.
+## Prerequisites
+
+- JDK 25
+- Podman (no Docker)
+- `unzip` if you use the Maven wrapper (see troubleshooting below)
+
+## Podman setup
+
+```bash
+systemctl --user enable podman.socket --now
+source scripts/podman-env.sh
+podman info
+```
+
+`scripts/podman-env.sh` exports `DOCKER_HOST` (the Podman socket) and `TESTCONTAINERS_RYUK_DISABLED=true`. Without a running socket, tests fail with `Previous attempts to find a Docker environment failed`.
+
+If `./mvnw` aborts with `Failed to validate Maven distribution SHA-256`, install `unzip` or use a system Maven.
 
 ## Running the application in dev mode
 
-You can run your application in dev mode that enables live coding using:
-
-```shell script
+```bash
 ./mvnw quarkus:dev
 ```
 
-> **_NOTE:_**  Quarkus now ships with a Dev UI, which is available in dev mode only at <http://localhost:8080/q/dev/>.
+Dev UI: <http://localhost:8080/q/dev/>.
+
+## Testing
+
+```bash
+source scripts/podman-env.sh && ./mvnw test
+source scripts/podman-env.sh && ./mvnw test -Dtest=GreetingResourceTest
+source scripts/podman-env.sh && ./mvnw verify -DskipITs=false
+```
+
+Quarkus Dev Services starts PostgreSQL through Podman. Integration tests are skipped by default (`skipITs=true`).
 
 ## Packaging and running the application
 
-The application can be packaged using:
-
-```shell script
+```bash
 ./mvnw package
+java -jar target/quarkus-app/quarkus-run.jar
 ```
 
-It produces the `quarkus-run.jar` file in the `target/quarkus-app/` directory.
-Be aware that it’s not an _über-jar_ as the dependencies are copied into the `target/quarkus-app/lib/` directory.
+It produces `quarkus-run.jar` in `target/quarkus-app/`, not an uber-jar. For an uber-jar:
 
-The application is now runnable using `java -jar target/quarkus-app/quarkus-run.jar`.
-
-If you want to build an _über-jar_, execute the following command:
-
-```shell script
+```bash
 ./mvnw package -Dquarkus.package.jar.type=uber-jar
 ```
 
-The application, packaged as an _über-jar_, is now runnable using `java -jar target/*-runner.jar`.
+## Container image
 
-## Creating a native executable
+```bash
+./mvnw package
+podman build -f src/main/docker/Containerfile.jvm -t quarkus/bgg-jvm .
+podman run -i --rm -p 8080:8080 quarkus/bgg-jvm
+```
 
-You can create a native executable using:
+## Native executable
 
-```shell script
+```bash
 ./mvnw package -Dnative
+podman build -f src/main/docker/Containerfile.native-micro -t quarkus/bgg-native .
+podman run -i --rm -p 8080:8080 quarkus/bgg-native
 ```
 
-Or, if you don't have GraalVM installed, you can run the native executable build in a container using:
+The `native` Maven profile uses `quarkus.native.container-build=true` with `quarkus.native.container-runtime=podman`; the build needs Podman and roughly 4-8 GB of RAM. Run `./mvnw verify -Dnative` to also run the integration tests.
 
-```shell script
-./mvnw package -Dnative -Dquarkus.native.container-build=true
+## Agents
+
+Shared subagents from `bgg-platform` are installed under `.opencode/agent/` (`code-implementer`, `unit-test-writer`, `integration-test-writer`, `security-reviewer`, `contract-generator`). Refresh them with:
+
+```bash
+../bgg-platform/scripts/install-agents.sh .
 ```
 
-You can then execute your native executable with: `./target/bgg-1.0.0-SNAPSHOT-runner`
+## Related guides
 
-If you want to learn more about building native executables, please consult <https://quarkus.io/guides/maven-tooling>.
-
-## Related Guides
-
-- REST ([guide](https://quarkus.io/guides/rest)): Build RESTful web services and APIs using Jakarta REST (formerly JAX-RS)
-- REST Jackson ([guide](https://quarkus.io/guides/rest#json-serialisation)): Jackson serialization support for Quarkus REST. This extension is not compatible with the quarkus-resteasy extension, or any of the extensions that depend on it
-- Hibernate ORM with Panache ([guide](https://quarkus.io/guides/hibernate-orm-panache)): Simplified JPA/Hibernate data access layer with active record and repository patterns
-- JDBC Driver - PostgreSQL ([guide](https://quarkus.io/guides/datasource)): Connect to the PostgreSQL database via JDBC
-
-## Provided Code
-
-### Hibernate ORM
-
-Create your first JPA entity
-
-[Related guide section...](https://quarkus.io/guides/hibernate-orm)
-
-
-[Related Hibernate with Panache section...](https://quarkus.io/guides/hibernate-orm-panache)
-
-
-### REST
-
-Easily start your REST Web Services
-
-[Related guide section...](https://quarkus.io/guides/getting-started-reactive#reactive-jax-rs-resources)
+- REST: <https://quarkus.io/guides/rest>
+- Hibernate ORM with Panache: <https://quarkus.io/guides/hibernate-orm-panache>
+- JDBC Driver - PostgreSQL: <https://quarkus.io/guides/datasource>
+- Using Podman with Quarkus: <https://quarkus.io/guides/podman>
