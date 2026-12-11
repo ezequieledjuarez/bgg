@@ -71,7 +71,7 @@ The `native` Maven profile uses `quarkus.native.container-build=true` with `quar
 
 ## Agents
 
-Shared subagents from `bgg-platform` are installed under `.opencode/agent/` (`code-implementer`, `unit-test-writer`, `integration-test-writer`, `security-reviewer`, `contract-generator`). Refresh them with:
+Shared subagents from `bgg-platform` are installed under `.opencode/agent/` (`code-implementer`, `unit-test-writer`, `integration-test-writer`, `security-reviewer`, `contract-generator`, `api-documenter`, `decision-documenter`, `git-committer`). Refresh them with:
 
 ```bash
 ../bgg-platform/scripts/install-agents.sh .

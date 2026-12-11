@@ -5,6 +5,15 @@ Single-module Quarkus 4.0.1 REST app on Java 25, using Hibernate ORM Panache and
 ## Ponytail discipline
 All code, tests and agent work follows the platform ruleset in `../bgg-platform/.opencode/skills/ponytail/SKILL.md`: read first, make the smallest complete change, reuse before adding, and skip speculative layers, options and dependencies. Never cut validation, error handling, security, accessibility or explicit requirements. Add one small test for new non-trivial logic and mark deliberate limits with `// ponytail: <limit>, <when to upgrade>`.
 
+## Architecture
+- Every domain follows `Controller -> Service -> Repository` with packages `controller`, `service`, `repository`, `model`, `dto`, `mapper` and `exception`.
+- `XController` imports only `XService` and DTOs; it never imports repositories, models or Panache.
+- `XService` is an interface with `XServiceImpl`; writes use `@Transactional` in the implementation.
+- `XRepository` is an interface with `XRepositoryImpl`; it owns Panache and works with models only.
+- Models map the database; DTOs map the API. Convert `model <-> dto` only in `XMapper`. Models never leave the service or repository.
+- One database per service is the single source of truth. Do not split reads and writes; read replicas are deferred and dual-write is rejected (ADR 0004).
+- The generated `GreetingResource`/`MyEntity` scaffold predates this rule; replace or delete it when the first real product domain arrives. See ADR 0003 in `../bgg-platform/docs/adr/`.
+
 ## Commands
 - Dev mode (live reload, Dev UI at http://localhost:8080/q/dev): `./mvnw quarkus:dev`
 - Package: `./mvnw package` -> `target/quarkus-app/quarkus-run.jar` (not an uber-jar)
@@ -20,7 +29,7 @@ All code, tests and agent work follows the platform ruleset in `../bgg-platform/
 - If `./mvnw` aborts with `Failed to validate Maven distribution SHA-256`, the machine has no `unzip`: the wrapper falls back to the `.tar.gz` distribution but validates it against the `.zip`-only `distributionSha256Sum` in `.mvn/wrapper/maven-wrapper.properties`. Install `unzip` or use a system Maven.
 - `src/main/resources/application.properties` is empty: no datasource, schema-generation, or HTTP config yet.
 - `src/main/resources/data.sql` runs in dev/test only, and all sample SQL is commented out.
-- Persistence uses the Panache active record pattern (`MyEntity extends PanacheEntity`, auto `Long id`); add new entities the same way. New Flyway-managed services use `PanacheEntityBase` with an explicit `@GeneratedValue(strategy = GenerationType.IDENTITY)` (see the persistence skill).
+- Current persistence scaffold (`MyEntity extends PanacheEntity`) is legacy. New domains put models in `model/`, extend `PanacheEntityBase` with an explicit `@GeneratedValue(strategy = GenerationType.IDENTITY)` and access them only from `*RepositoryImpl` (see the persistence skill).
 - Container files live in `src/main/docker/Containerfile.*`; Podman builds them as-is. `.containerignore` (not `.dockerignore`) controls the build context.
 
 ## Documentation
@@ -39,6 +48,7 @@ Shared subagents from `bgg-platform` are installed in `.opencode/agent/`:
 - `contract-generator`: OpenAPI contracts in `bgg-platform/contracts/`.
 - `api-documenter`: human-readable API docs in `bgg-platform/docs/api/`.
 - `decision-documenter`: ADRs in `bgg-platform/docs/adr/`.
+- `git-committer`: leak review and Conventional Commits 1.0.0 commit.
 
 Refresh them with `../bgg-platform/scripts/install-agents.sh .` from this repo.
 
