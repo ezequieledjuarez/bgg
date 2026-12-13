@@ -2,6 +2,7 @@ package org.ecommerce.bgg.controller;
 
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
@@ -288,6 +289,194 @@ class ProductControllerTest {
     }
 
     @Test
+    void searchesByNameAndPublisherCaseInsensitively() {
+        persistCatalog();
+
+        given()
+                .queryParam("q", "catan")
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", contains("Catan"))
+                .body("totalElements", is(1));
+
+        given()
+                .queryParam("q", "KOSMOS")
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", contains("Catan"));
+
+        given()
+                .queryParam("q", "next move")
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", contains("Azul"));
+    }
+
+    @Test
+    void filtersByCategoryTagLanguageAndYear() {
+        persistCatalog();
+
+        given()
+                .queryParam("category", "estrategia")
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", containsInAnyOrder("Catan", "Brass"))
+                .body("totalElements", is(2));
+
+        given()
+                .queryParam("tag", "clasico")
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", containsInAnyOrder("Catan", "Brass"))
+                .body("totalElements", is(2));
+
+        given()
+                .queryParam("language", "es")
+                .queryParam("year", 1995)
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", contains("Catan"))
+                .body("totalElements", is(1));
+    }
+
+    @Test
+    void filtersByInclusivePriceAndPlayerCount() {
+        persistCatalog();
+
+        given()
+                .queryParam("minPrice", "30.00")
+                .queryParam("maxPrice", "35.00")
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", contains("Azul", "Catan"))
+                .body("totalElements", is(2));
+
+        given()
+                .queryParam("players", 2)
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", contains("Azul", "Brass"))
+                .body("totalElements", is(2));
+
+        given()
+                .queryParam("players", 5)
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content", hasSize(0))
+                .body("totalElements", is(0));
+    }
+
+    @Test
+    void combinesFiltersWithPagination() {
+        persistCatalog();
+        persist(filteredProduct(
+                "SKU-HAVRE",
+                "le-havre",
+                "Le Havre",
+                "Lookout Games",
+                "40.00",
+                1,
+                5,
+                2008,
+                "es",
+                List.of("estrategia"),
+                List.of("clasico"),
+                true));
+
+        given()
+                .queryParam("category", "estrategia")
+                .queryParam("tag", "clasico")
+                .queryParam("language", "es")
+                .queryParam("sort", "name")
+                .queryParam("page", 0)
+                .queryParam("size", 1)
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", contains("Catan"))
+                .body("totalElements", is(2))
+                .body("totalPages", is(2));
+
+        given()
+                .queryParam("category", "estrategia")
+                .queryParam("tag", "clasico")
+                .queryParam("language", "es")
+                .queryParam("sort", "name")
+                .queryParam("page", 1)
+                .queryParam("size", 1)
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", contains("Le Havre"))
+                .body("totalElements", is(2))
+                .body("totalPages", is(2));
+    }
+
+    @Test
+    void rejectsInvalidFilters() {
+        assertBadRequest("/api/v1/products?minPrice=abc", "minPrice");
+        assertBadRequest("/api/v1/products?maxPrice=abc", "maxPrice");
+        assertBadRequest("/api/v1/products?minPrice=-1", "minPrice");
+        assertBadRequest("/api/v1/products?maxPrice=-1", "maxPrice");
+        assertBadRequest("/api/v1/products?minPrice=40&maxPrice=30", "maxPrice");
+        assertBadRequest("/api/v1/products?players=0", "players");
+        assertBadRequest("/api/v1/products?players=abc", "players");
+        assertBadRequest("/api/v1/products?year=999", "year");
+        assertBadRequest("/api/v1/products?year=3000", "year");
+        assertBadRequest("/api/v1/products?year=abc", "year");
+        assertBadRequest("/api/v1/products?q=" + "a".repeat(201), "q");
+        assertBadRequest("/api/v1/products?category=" + "a".repeat(81), "category");
+        assertBadRequest("/api/v1/products?tag=" + "a".repeat(61), "tag");
+        assertBadRequest("/api/v1/products?language=" + "a".repeat(41), "language");
+    }
+
+    @Test
+    void returnsEmptyPageWhenNoProductMatchesFilters() {
+        persistCatalog();
+
+        given()
+                .queryParam("q", "zzz")
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content", hasSize(0))
+                .body("totalElements", is(0))
+                .body("totalPages", is(0));
+    }
+
+    @Test
+    void treatsLikeWildcardsLiterally() {
+        persistAll(List.of(
+                product("SKU-PCT", "percent", "100% Fun", "1000", true),
+                product("SKU-PLAIN", "plain", "100 Fun", "1000", true),
+                product("SKU-UNDER", "under", "A_B", "1000", true),
+                product("SKU-X", "x", "AXB", "1000", true)));
+
+        given()
+                .queryParam("q", "100%")
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", contains("100% Fun"));
+
+        given()
+                .queryParam("q", "A_B")
+                .when().get("/api/v1/products")
+                .then()
+                .statusCode(200)
+                .body("content.name", contains("A_B"));
+    }
+
+    @Test
     void rejectsInvalidPaginationAndSort() {
         assertBadRequest("/api/v1/products?page=-1", "page");
         assertBadRequest("/api/v1/products?size=0", "size");
@@ -295,6 +484,86 @@ class ProductControllerTest {
         assertBadRequest("/api/v1/products?page=abc", "page");
         assertBadRequest("/api/v1/products?size=abc", "size");
         assertBadRequest("/api/v1/products?sort=bogus", "sort");
+    }
+
+    private void persistCatalog() {
+        persistAll(List.of(
+                filteredProduct(
+                        "SKU-CATAN",
+                        "catan",
+                        "Catan",
+                        "Kosmos",
+                        "35.00",
+                        3,
+                        4,
+                        1995,
+                        "es",
+                        List.of("estrategia", "familia"),
+                        List.of("clasico"),
+                        true),
+                filteredProduct(
+                        "SKU-AZUL",
+                        "azul",
+                        "Azul",
+                        "Next Move Games",
+                        "30.00",
+                        2,
+                        4,
+                        2017,
+                        "es",
+                        List.of("abstracto"),
+                        List.of("familiar"),
+                        true),
+                filteredProduct(
+                        "SKU-BRASS",
+                        "brass",
+                        "Brass",
+                        "Roxley",
+                        "45.00",
+                        2,
+                        4,
+                        2018,
+                        "en",
+                        List.of("estrategia"),
+                        List.of("clasico"),
+                        true),
+                filteredProduct(
+                        "SKU-CATAN-LEGACY",
+                        "catan-legacy",
+                        "Catan Legacy",
+                        "Kosmos",
+                        "35.00",
+                        3,
+                        4,
+                        1995,
+                        "es",
+                        List.of("estrategia"),
+                        List.of("clasico"),
+                        false)));
+    }
+
+    private static Product filteredProduct(
+            String sku,
+            String slug,
+            String name,
+            String publisher,
+            String price,
+            Integer minPlayers,
+            Integer maxPlayers,
+            Integer year,
+            String language,
+            List<String> categories,
+            List<String> tags,
+            boolean active) {
+        Product product = product(sku, slug, name, price, active);
+        product.publisher = publisher;
+        product.minPlayers = minPlayers;
+        product.maxPlayers = maxPlayers;
+        product.publicationYear = year;
+        product.language = language;
+        product.categories = new LinkedHashSet<>(categories);
+        product.tags = new LinkedHashSet<>(tags);
+        return product;
     }
 
     private static void assertBadRequest(String path, String field) {

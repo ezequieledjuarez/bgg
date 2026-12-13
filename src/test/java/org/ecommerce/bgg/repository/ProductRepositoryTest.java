@@ -196,8 +196,163 @@ class ProductRepositoryTest {
 
     @Test
     @TestTransaction
+    void filterQueryMatchesSearchCollectionsAndActiveFlag() {
+        repository.save(filterProduct(
+                "BGG-US3-CATAN", "catan", "Catan", "Kosmos", "35.00",
+                3, 4, 1995, "es", List.of("estrategia", "familia"), List.of("clasico"), true));
+        repository.save(filterProduct(
+                "BGG-US3-AZUL", "azul", "Azul", "Next Move Games", "30.00",
+                2, 4, 2017, "es", List.of("abstracto"), List.of("familiar"), true));
+        repository.save(filterProduct(
+                "BGG-US3-BRASS", "brass", "Brass", "Roxley", "45.00",
+                2, 4, 2018, "en", List.of("estrategia"), List.of("clasico"), true));
+        repository.save(filterProduct(
+                "BGG-US3-INACTIVE", "catan-legacy", "Catan Legacy", "Kosmos", "35.00",
+                3, 4, 1995, "es", List.of("estrategia"), List.of("clasico"), false));
+        entityManager.flush();
+
+        PageResult<Product> byName = repository.findActivePage(
+                filter("catan", null, null, null, null, null, null, null), 0, 20, "name");
+        assertEquals(List.of("Catan"), names(byName));
+        assertEquals(1, byName.totalElements());
+
+        PageResult<Product> byPublisher = repository.findActivePage(
+                filter("KOSMOS", null, null, null, null, null, null, null), 0, 20, "name");
+        assertEquals(List.of("Catan"), names(byPublisher));
+
+        PageResult<Product> byCategory = repository.findActivePage(
+                filter(null, "estrategia", null, null, null, null, null, null), 0, 20, "name");
+        assertEquals(List.of("Brass", "Catan"), names(byCategory));
+        assertEquals(2, byCategory.totalElements());
+
+        PageResult<Product> byTag = repository.findActivePage(
+                filter(null, null, "clasico", null, null, null, null, null), 0, 20, "name");
+        assertEquals(List.of("Brass", "Catan"), names(byTag));
+        assertEquals(2, byTag.totalElements());
+    }
+
+    @Test
+    @TestTransaction
+    void collectionFiltersDoNotDuplicateOrCountInactive() {
+        repository.save(filterProduct(
+                "BGG-US3-MULTI", "multi", "Multi", "Publisher", "10.00",
+                1, 2, 2000, "es", List.of("estrategia", "familia"),
+                List.of("clasico", "familiar"), true));
+        repository.save(filterProduct(
+                "BGG-US3-MULTI-OFF", "multi-off", "Multi Off", "Publisher", "10.00",
+                1, 2, 2000, "es", List.of("estrategia", "familia"),
+                List.of("clasico", "familiar"), false));
+        entityManager.flush();
+
+        PageResult<Product> byCategory = repository.findActivePage(
+                filter(null, "estrategia", null, null, null, null, null, null), 0, 20, "name");
+        assertEquals(1, byCategory.totalElements());
+        assertEquals(List.of("Multi"), names(byCategory));
+
+        PageResult<Product> byTag = repository.findActivePage(
+                filter(null, null, "clasico", null, null, null, null, null), 0, 20, "name");
+        assertEquals(1, byTag.totalElements());
+        assertEquals(List.of("Multi"), names(byTag));
+    }
+
+    @Test
+    @TestTransaction
+    void filterQueryAppliesRangesCombinationAndPagination() {
+        repository.save(filterProduct(
+                "BGG-US3-R-CATAN", "catan", "Catan", "Kosmos", "35.00",
+                3, 4, 1995, "es", List.of("estrategia"), List.of("clasico"), true));
+        repository.save(filterProduct(
+                "BGG-US3-R-AZUL", "azul", "Azul", "Next Move Games", "30.00",
+                2, 4, 2017, "es", List.of("abstracto"), List.of("familiar"), true));
+        repository.save(filterProduct(
+                "BGG-US3-R-BRASS", "brass", "Brass", "Roxley", "45.00",
+                2, 4, 2018, "en", List.of("estrategia"), List.of("clasico"), true));
+        repository.save(filterProduct(
+                "BGG-US3-R-HAVRE", "le-havre", "Le Havre", "Lookout Games", "40.00",
+                1, 5, 2008, "es", List.of("estrategia"), List.of("clasico"), true));
+        entityManager.flush();
+
+        PageResult<Product> byPrice = repository.findActivePage(
+                filter(null, null, null, null, new BigDecimal("30.00"), new BigDecimal("35.00"), null, null),
+                0, 20, "name");
+        assertEquals(List.of("Azul", "Catan"), names(byPrice));
+        assertEquals(2, byPrice.totalElements());
+
+        PageResult<Product> byPlayers = repository.findActivePage(
+                filter(null, null, null, null, null, null, 2, null), 0, 20, "name");
+        assertEquals(List.of("Azul", "Brass", "Le Havre"), names(byPlayers));
+
+        PageResult<Product> byUpperPlayerBound = repository.findActivePage(
+                filter(null, null, null, null, null, null, 5, null), 0, 20, "name");
+        assertEquals(List.of("Le Havre"), names(byUpperPlayerBound));
+
+        PageResult<Product> byLanguageAndYear = repository.findActivePage(
+                filter(null, null, null, "es", null, null, null, 1995), 0, 20, "name");
+        assertEquals(List.of("Catan"), names(byLanguageAndYear));
+
+        ProductFilter combined = filter(null, "estrategia", "clasico", "es", null, null, null, null);
+        PageResult<Product> firstPage = repository.findActivePage(combined, 0, 1, "name");
+        assertEquals(List.of("Catan"), names(firstPage));
+        assertEquals(2, firstPage.totalElements());
+        assertEquals(2, firstPage.totalPages());
+
+        PageResult<Product> secondPage = repository.findActivePage(combined, 1, 1, "name");
+        assertEquals(List.of("Le Havre"), names(secondPage));
+        assertEquals(2, secondPage.totalElements());
+        assertEquals(2, secondPage.totalPages());
+
+        PageResult<Product> byYear = repository.findActivePage(
+                filter(null, null, null, null, null, null, null, 2018), 0, 20, "name");
+        assertEquals(List.of("Brass"), names(byYear));
+    }
+
+    @Test
+    @TestTransaction
     void testProfileDoesNotLoadDevSeed() {
         assertEquals(0, Product.count());
+    }
+
+    private static ProductFilter filter(
+            String q,
+            String category,
+            String tag,
+            String language,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Integer players,
+            Integer year) {
+        return new ProductFilter(q, category, tag, language, minPrice, maxPrice, players, year);
+    }
+
+    private static List<String> names(PageResult<Product> page) {
+        return page.content().stream().map(product -> product.name).toList();
+    }
+
+    private static Product filterProduct(
+            String sku,
+            String slug,
+            String name,
+            String publisher,
+            String price,
+            Integer minPlayers,
+            Integer maxPlayers,
+            Integer year,
+            String language,
+            List<String> categories,
+            List<String> tags,
+            boolean active) {
+        Product product = requiredProduct(sku, slug);
+        product.name = name;
+        product.publisher = publisher;
+        product.price = new BigDecimal(price);
+        product.minPlayers = minPlayers;
+        product.maxPlayers = maxPlayers;
+        product.publicationYear = year;
+        product.language = language;
+        product.categories = new LinkedHashSet<>(categories);
+        product.tags = new LinkedHashSet<>(tags);
+        product.active = active;
+        return product;
     }
 
     private static Product completeProduct(String sku, String slug) {

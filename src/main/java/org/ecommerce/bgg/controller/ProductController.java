@@ -30,13 +30,14 @@ public class ProductController {
     @GET
     @Produces(MediaType.APPLICATION_JSON)
     @Operation(
-            summary = "Browse active products",
-            description = "Returns a paginated list of active products. No authentication is required.")
+            summary = "Browse, search and filter active products",
+            description = "Returns a paginated list of active products matching the supplied "
+                    + "search and filters. No authentication is required.")
     @APIResponses({
             @APIResponse(responseCode = "200", description = "A page of active products"),
             @APIResponse(
                     responseCode = "400",
-                    description = "Invalid page, size or sort value",
+                    description = "Invalid page, size, sort or filter value",
                     content = @Content(
                             mediaType = "application/problem+json",
                             schema = @Schema(implementation = ProblemDetailResponse.class)))
@@ -44,7 +45,16 @@ public class ProductController {
     public PageResponse<ProductSummaryResponse> browse(
             @QueryParam("page") @DefaultValue("0") String page,
             @QueryParam("size") @DefaultValue("20") String size,
-            @QueryParam("sort") @DefaultValue("name") String sort) {
-        return service.browse(page, size, sort);
+            @QueryParam("sort") @DefaultValue("name") String sort,
+            @QueryParam("q") String q,
+            @QueryParam("category") String category,
+            @QueryParam("tag") String tag,
+            @QueryParam("language") String language,
+            @QueryParam("minPrice") String minPrice,
+            @QueryParam("maxPrice") String maxPrice,
+            @QueryParam("players") String players,
+            @QueryParam("year") String year) {
+        return service.browse(
+                page, size, sort, q, category, tag, language, minPrice, maxPrice, players, year);
     }
 }

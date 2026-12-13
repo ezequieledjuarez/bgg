@@ -4,6 +4,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -44,11 +45,12 @@ public class ProductRepositoryImpl implements ProductRepository {
     }
 
     @Override
-    public PageResult<Product> findActivePage(int page, int size, String sort) {
-        String order = orderBy(sort);
-        long total = Product.count("active = true");
+    public PageResult<Product> findActivePage(ProductFilter filter, int page, int size, String sort) {
+        Map<String, Object> params = new HashMap<>();
+        String baseQuery = "select p from Product p where " + where(filter, params);
+        long total = Product.<Product>find(baseQuery, params).count();
         int totalPages = total == 0 ? 0 : (int) ((total + size - 1) / size);
-        List<Long> ids = Product.<Product>find("active = true order by " + order)
+        List<Long> ids = Product.<Product>find(baseQuery + " order by " + orderBy(sort), params)
                 .page(page, size)
                 .list()
                 .stream()
@@ -68,12 +70,53 @@ public class ProductRepositoryImpl implements ProductRepository {
         return new PageResult<>(content, page, size, total, totalPages);
     }
 
+    private static String where(ProductFilter filter, Map<String, Object> params) {
+        StringBuilder where = new StringBuilder("p.active = true");
+        if (filter.q() != null) {
+            where.append(" and (lower(p.name) like :q escape '\\' or lower(p.publisher) like :q escape '\\')");
+            params.put("q", "%" + escapeLike(filter.q().toLowerCase(Locale.ROOT)) + "%");
+        }
+        if (filter.category() != null) {
+            where.append(" and :category member of p.categories");
+            params.put("category", filter.category());
+        }
+        if (filter.tag() != null) {
+            where.append(" and :tag member of p.tags");
+            params.put("tag", filter.tag());
+        }
+        if (filter.language() != null) {
+            where.append(" and p.language = :language");
+            params.put("language", filter.language());
+        }
+        if (filter.minPrice() != null) {
+            where.append(" and p.price >= :minPrice");
+            params.put("minPrice", filter.minPrice());
+        }
+        if (filter.maxPrice() != null) {
+            where.append(" and p.price <= :maxPrice");
+            params.put("maxPrice", filter.maxPrice());
+        }
+        if (filter.players() != null) {
+            where.append(" and p.minPlayers <= :players and p.maxPlayers >= :players");
+            params.put("players", filter.players());
+        }
+        if (filter.year() != null) {
+            where.append(" and p.publicationYear = :year");
+            params.put("year", filter.year());
+        }
+        return where.toString();
+    }
+
+    private static String escapeLike(String value) {
+        return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+    }
+
     private static String orderBy(String sort) {
         return switch (sort) {
-            case "name" -> "lower(name) asc, id asc";
-            case "price_asc" -> "price asc, id asc";
-            case "price_desc" -> "price desc, id asc";
-            case "newest" -> "createdAt desc, id desc";
+            case "name" -> "lower(p.name) asc, p.id asc";
+            case "price_asc" -> "p.price asc, p.id asc";
+            case "price_desc" -> "p.price desc, p.id asc";
+            case "newest" -> "p.createdAt desc, p.id desc";
             default -> throw new IllegalArgumentException("Unsupported sort: " + sort);
         };
     }
