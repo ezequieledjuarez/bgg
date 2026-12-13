@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Single-module Quarkus 4.0.1 REST app on Java 25, using Hibernate ORM Panache and PostgreSQL. Package root is `org.ecommerce.bgg`; current code is the generated scaffold (`GreetingResource`, `MyEntity`), not a finished service. This repo is the products service of a Podman-only microservices portfolio; shared skills live in the sibling `bgg-platform` repo and are loaded through `opencode.json`. Shared subagents are installed under `.opencode/agent/`.
+Single-module Quarkus 4.0.1 REST app on Java 25, using Hibernate ORM Panache and PostgreSQL. Package root is `org.ecommerce.bgg`; current code is the product persistence slice (`model/Product`, `repository/ProductRepository*`); product HTTP endpoints do not exist yet. This repo is the products service of a Podman-only microservices portfolio; shared skills live in the sibling `bgg-platform` repo and are loaded through `opencode.json`. Shared subagents are installed under `.opencode/agent/`.
 
 ## Ponytail discipline
 All code, tests and agent work follows the platform ruleset in `../bgg-platform/.opencode/skills/ponytail/SKILL.md`: read first, make the smallest complete change, reuse before adding, and skip speculative layers, options and dependencies. Never cut validation, error handling, security, accessibility or explicit requirements. Add one small test for new non-trivial logic and mark deliberate limits with `// ponytail: <limit>, <when to upgrade>`.
@@ -12,24 +12,23 @@ All code, tests and agent work follows the platform ruleset in `../bgg-platform/
 - `XRepository` is an interface with `XRepositoryImpl`; it owns Panache and works with models only.
 - Models map the database; DTOs map the API. Convert `model <-> dto` only in `XMapper`. Models never leave the service or repository.
 - One database per service is the single source of truth. Do not split reads and writes; read replicas are deferred and dual-write is rejected (ADR 0004).
-- The generated `GreetingResource`/`MyEntity` scaffold predates this rule; replace or delete it when the first real product domain arrives. See ADR 0003 in `../bgg-platform/docs/adr/`.
+- The product domain is the reference layout (`model/Product`, `repository/ProductRepository*`); the generated `GreetingResource`/`MyEntity` scaffold has been removed. See ADR 0003 in `../bgg-platform/docs/adr/`.
 
 ## Commands
-- Dev mode (live reload, Dev UI at http://localhost:8080/q/dev): `./mvnw quarkus:dev`
+- Dev mode (live reload, Dev UI at http://localhost:8080/q/dev): start `bgg-platform` compose, then `set -a && source ../bgg-platform/.env && set +a`, `source scripts/podman-env.sh`, `./mvnw quarkus:dev`.
 - Package: `./mvnw package` -> `target/quarkus-app/quarkus-run.jar` (not an uber-jar)
 - Unit tests (requires Podman): `source scripts/podman-env.sh && ./mvnw test`
-- Single test: `source scripts/podman-env.sh && ./mvnw test -Dtest=GreetingResourceTest`
+- Single test: `source scripts/podman-env.sh && ./mvnw test -Dtest=ProductRepositoryTest`
 - Integration tests are skipped by default (`skipITs=true` in `pom.xml`). Run in JVM mode with `source scripts/podman-env.sh && ./mvnw verify -DskipITs=false`; `./mvnw verify -Dnative` enables the native build and ITs.
-- CI runs `./mvnw verify -B` on Temurin JDK 25; it installs Podman and starts a socket before the build, so unit tests get a PostgreSQL Dev Service. `GreetingResourceIT` still does not run there.
+- CI runs `./mvnw verify -B` on Temurin JDK 25; it installs Podman and starts a socket before the build, so unit tests get a PostgreSQL Dev Service.
 - Container image: `./mvnw package` then `podman build -f src/main/docker/Containerfile.jvm -t quarkus/bgg-jvm .`; run with `podman run -i --rm -p 8080:8080 quarkus/bgg-jvm`.
 
 ## Gotchas
 - Podman only; do not use Docker. Quarkus Dev Services/Testcontainers talk to Podman through its Docker-compatible socket. Start it with `systemctl --user enable podman.socket --now` (or `podman system service --time=0 unix://${XDG_RUNTIME_DIR}/podman/podman.sock &`), then `source scripts/podman-env.sh`, which exports `DOCKER_HOST` and `TESTCONTAINERS_RYUK_DISABLED=true`. Without a reachable socket, `./mvnw test` fails during augmentation with `Previous attempts to find a Docker environment failed`.
 - `./mvnw package -DskipTests` works without Podman. Native builds do not: the `native` profile sets `quarkus.native.container-build=true` and `quarkus.native.container-runtime=podman`, so they need Podman and roughly 4-8 GB of RAM.
 - If `./mvnw` aborts with `Failed to validate Maven distribution SHA-256`, the machine has no `unzip`: the wrapper falls back to the `.tar.gz` distribution but validates it against the `.zip`-only `distributionSha256Sum` in `.mvn/wrapper/maven-wrapper.properties`. Install `unzip` or use a system Maven.
-- `src/main/resources/application.properties` is empty: no datasource, schema-generation, or HTTP config yet.
-- `src/main/resources/data.sql` runs in dev/test only, and all sample SQL is commented out.
-- Current persistence scaffold (`MyEntity extends PanacheEntity`) is legacy. New domains put models in `model/`, extend `PanacheEntityBase` with an explicit `@GeneratedValue(strategy = GenerationType.IDENTITY)` and access them only from `*RepositoryImpl` (see the persistence skill).
+- `src/main/resources/application.properties` configures PostgreSQL, Flyway (`db/migration`, plus `db/dev` in dev) and the `dev`/`prod` datasources; `test` uses Dev Services.
+- `model/Product` is the reference persistence model: extends `PanacheEntityBase` with an explicit identity id, maps `Set<String>` element collections and lifecycle timestamps, and is accessed only from `repository/ProductRepositoryImpl` (see the persistence skill).
 - Container files live in `src/main/docker/Containerfile.*`; Podman builds them as-is. `.containerignore` (not `.dockerignore`) controls the build context.
 
 ## Documentation
@@ -53,6 +52,6 @@ Shared subagents from `bgg-platform` are installed in `.opencode/agent/`:
 Refresh them with `../bgg-platform/scripts/install-agents.sh .` from this repo.
 
 <!-- SPECKIT START -->
-For additional context about technologies to be used, project structure,
-shell commands, and other important information, read the current plan
+Current implementation plan: `specs/001-product-persistence/plan.md`
+(see also `research.md`, `data-model.md` and `quickstart.md` in that directory).
 <!-- SPECKIT END -->

@@ -23,6 +23,10 @@ If `./mvnw` aborts with `Failed to validate Maven distribution SHA-256`, install
 ## Running the application in dev mode
 
 ```bash
+cd ../bgg-platform && podman compose up -d
+cd ../bgg
+set -a && source ../bgg-platform/.env && set +a
+source scripts/podman-env.sh
 ./mvnw quarkus:dev
 ```
 
@@ -32,7 +36,7 @@ Dev UI: <http://localhost:8080/q/dev/>.
 
 ```bash
 source scripts/podman-env.sh && ./mvnw test
-source scripts/podman-env.sh && ./mvnw test -Dtest=GreetingResourceTest
+source scripts/podman-env.sh && ./mvnw test -Dtest=ProductRepositoryTest
 source scripts/podman-env.sh && ./mvnw verify -DskipITs=false
 ```
 
