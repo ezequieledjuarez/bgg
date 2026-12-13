@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Single-module Quarkus 4.0.1 REST app on Java 25, using Hibernate ORM Panache and PostgreSQL. Package root is `org.ecommerce.bgg`; current code is the product persistence slice (`model/Product`, `repository/ProductRepository*`); product HTTP endpoints do not exist yet. This repo is the products service of a Podman-only microservices portfolio; shared skills live in the sibling `bgg-platform` repo and are loaded through `opencode.json`. Shared subagents are installed under `.opencode/agent/`.
+Single-module Quarkus 4.0.1 REST app on Java 25, using Hibernate ORM Panache and PostgreSQL. Package root is `org.ecommerce.bgg`; current code includes the product persistence slice (`model/Product`, `repository/ProductRepository*`) and the public browse endpoint (`GET /api/v1/products`); admin and authenticated endpoints do not exist yet. This repo is the products service of a Podman-only microservices portfolio; shared skills live in the sibling `bgg-platform` repo and are loaded through `opencode.json`. Shared subagents are installed under `.opencode/agent/`.
 
 ## Ponytail discipline
 All code, tests and agent work follows the platform ruleset in `../bgg-platform/.opencode/skills/ponytail/SKILL.md`: read first, make the smallest complete change, reuse before adding, and skip speculative layers, options and dependencies. Never cut validation, error handling, security, accessibility or explicit requirements. Add one small test for new non-trivial logic and mark deliberate limits with `// ponytail: <limit>, <when to upgrade>`.
@@ -52,6 +52,6 @@ Shared subagents from `bgg-platform` are installed in `.opencode/agent/`:
 Refresh them with `../bgg-platform/scripts/install-agents.sh .` from this repo.
 
 <!-- SPECKIT START -->
-Current implementation plan: `specs/001-product-persistence/plan.md`
+Current implementation plan: `specs/002-catalog-browse/plan.md`
 (see also `research.md`, `data-model.md` and `quickstart.md` in that directory).
 <!-- SPECKIT END -->

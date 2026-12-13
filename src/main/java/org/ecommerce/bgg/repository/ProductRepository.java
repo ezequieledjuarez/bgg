@@ -14,4 +14,6 @@ public interface ProductRepository {
     boolean existsBySku(String sku);
 
     boolean existsBySlug(String slug);
+
+    PageResult<Product> findActivePage(int page, int size, String sort);
 }
