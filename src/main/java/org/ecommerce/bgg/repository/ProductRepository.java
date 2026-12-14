@@ -15,5 +15,11 @@ public interface ProductRepository {
 
     boolean existsBySlug(String slug);
 
+    boolean existsBySkuAndIdNot(String sku, Long id);
+
+    boolean existsBySlugAndIdNot(String slug, Long id);
+
     PageResult<Product> findActivePage(ProductFilter filter, int page, int size, String sort);
+
+    PageResult<Product> findAdminPage(int page, int size, String sort);
 }

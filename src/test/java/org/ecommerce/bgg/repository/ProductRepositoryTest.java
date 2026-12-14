@@ -210,6 +210,47 @@ class ProductRepositoryTest {
 
     @Test
     @TestTransaction
+    void adminPageIncludesInactiveProductsAndSorts() {
+        Product alpha = completeProduct("BGG-US5-ADMIN-A", "admin-alpha");
+        alpha.name = "Alpha";
+        repository.save(alpha);
+        Product beta = requiredProduct("BGG-US5-ADMIN-B", "admin-beta");
+        beta.name = "Beta";
+        beta.price = new BigDecimal("20.00");
+        beta.active = false;
+        repository.save(beta);
+        Product gamma = requiredProduct("BGG-US5-ADMIN-C", "admin-gamma");
+        gamma.name = "Gamma";
+        gamma.price = new BigDecimal("10.00");
+        repository.save(gamma);
+        entityManager.flush();
+        entityManager.clear();
+
+        PageResult<Product> byName = repository.findAdminPage(0, 20, "name");
+        assertEquals(3, byName.totalElements());
+        assertEquals(List.of("Alpha", "Beta", "Gamma"), names(byName));
+        assertTrue(byName.content().stream().anyMatch(product -> !product.active));
+        assertEquals(Set.of("Family", "Strategy"), byName.content().get(0).categories);
+
+        PageResult<Product> byPrice = repository.findAdminPage(0, 20, "price_asc");
+        assertEquals(List.of("Gamma", "Beta", "Alpha"), names(byPrice));
+    }
+
+    @Test
+    @TestTransaction
+    void uniquenessChecksExcludeTheCurrentProductOnUpdate() {
+        Product first = repository.save(requiredProduct("BGG-US5-UNIQUE-A", "unique-a"));
+        Product second = repository.save(requiredProduct("BGG-US5-UNIQUE-B", "unique-b"));
+        entityManager.flush();
+
+        assertFalse(repository.existsBySkuAndIdNot("BGG-US5-UNIQUE-A", first.id));
+        assertTrue(repository.existsBySkuAndIdNot("BGG-US5-UNIQUE-A", second.id));
+        assertFalse(repository.existsBySlugAndIdNot("unique-a", first.id));
+        assertTrue(repository.existsBySlugAndIdNot("unique-a", second.id));
+    }
+
+    @Test
+    @TestTransaction
     void filterQueryMatchesSearchCollectionsAndActiveFlag() {
         repository.save(filterProduct(
                 "BGG-US3-CATAN", "catan", "Catan", "Kosmos", "35.00",

@@ -17,16 +17,23 @@ public class ProductRepositoryImpl implements ProductRepository {
     public Product save(Product product) {
         normalize(product.categories);
         normalize(product.tags);
+        Product saved;
         if (product.id == null) {
             product.persist();
-            return product;
+            saved = product;
+        } else {
+            saved = Product.getEntityManager().merge(product);
         }
-        return Product.getEntityManager().merge(product);
+        Product.getEntityManager().flush();
+        return saved;
     }
 
     @Override
     public Optional<Product> findById(Long id) {
-        return Product.findByIdOptional(id);
+        return Product.<Product>find(
+                "select distinct p from Product p left join fetch p.categories "
+                        + "left join fetch p.tags where p.id = ?1",
+                id).firstResultOptional();
     }
 
     @Override
@@ -48,6 +55,16 @@ public class ProductRepositoryImpl implements ProductRepository {
     }
 
     @Override
+    public boolean existsBySkuAndIdNot(String sku, Long id) {
+        return Product.count("sku = ?1 and id <> ?2", sku, id) > 0;
+    }
+
+    @Override
+    public boolean existsBySlugAndIdNot(String slug, Long id) {
+        return Product.count("slug = ?1 and id <> ?2", slug, id) > 0;
+    }
+
+    @Override
     public PageResult<Product> findActivePage(ProductFilter filter, int page, int size, String sort) {
         Map<String, Object> params = new HashMap<>();
         String baseQuery = "select p from Product p where " + where(filter, params);
@@ -59,11 +76,29 @@ public class ProductRepositoryImpl implements ProductRepository {
                 .stream()
                 .map(product -> product.id)
                 .toList();
+        return fetchPage(ids, page, size, total, totalPages);
+    }
+
+    @Override
+    public PageResult<Product> findAdminPage(int page, int size, String sort) {
+        long total = Product.count();
+        int totalPages = total == 0 ? 0 : (int) ((total + size - 1) / size);
+        List<Long> ids = Product.<Product>find("select p from Product p order by " + orderBy(sort))
+                .page(page, size)
+                .list()
+                .stream()
+                .map(product -> product.id)
+                .toList();
+        return fetchPage(ids, page, size, total, totalPages);
+    }
+
+    private static PageResult<Product> fetchPage(List<Long> ids, int page, int size, long total, int totalPages) {
         if (ids.isEmpty()) {
             return new PageResult<>(List.of(), page, size, total, totalPages);
         }
         List<Product> fetched = Product.<Product>find(
-                "select p from Product p left join fetch p.categories left join fetch p.tags where p.id in ?1",
+                "select distinct p from Product p left join fetch p.categories "
+                        + "left join fetch p.tags where p.id in ?1",
                 ids).list();
         Map<Long, Product> byId = new HashMap<>();
         for (Product product : fetched) {
