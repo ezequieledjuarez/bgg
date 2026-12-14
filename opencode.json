@@ -15,6 +15,15 @@
         "environment": {
           "ENGRAM_PROJECT": "bgg"
         }
+      },
+      "jdbc-products": {
+        "type": "local",
+        "command": [
+          "/home/eze/.config/opencode/.secrets/jdbc-products.sh"
+        ],
+        "environment": {
+          "JAVA_HOME": "/usr/lib/jvm/java-25-openjdk-amd64"
+        }
       }
     }
   }
