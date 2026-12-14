@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Set;
 import org.ecommerce.bgg.dto.FieldViolation;
 import org.ecommerce.bgg.dto.PageResponse;
+import org.ecommerce.bgg.dto.ProductDetailResponse;
 import org.ecommerce.bgg.dto.ProductSummaryResponse;
 import org.ecommerce.bgg.exception.ApiException;
 import org.ecommerce.bgg.mapper.ProductMapper;
@@ -31,6 +32,13 @@ public class ProductServiceImpl implements ProductService {
     public ProductServiceImpl(ProductRepository repository, ProductMapper mapper) {
         this.repository = repository;
         this.mapper = mapper;
+    }
+
+    @Override
+    public ProductDetailResponse findPublicBySlug(String slug) {
+        return repository.findActiveBySlug(slug)
+                .map(mapper::toDetail)
+                .orElseThrow(() -> new ApiException(404, "Not Found", "Product not found", List.of()));
     }
 
     @Override

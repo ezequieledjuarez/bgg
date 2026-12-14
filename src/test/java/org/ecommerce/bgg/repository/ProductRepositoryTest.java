@@ -116,6 +116,20 @@ class ProductRepositoryTest {
 
     @Test
     @TestTransaction
+    void activeSlugLookupFetchesCollections() {
+        Product product = completeProduct("BGG-US4-FETCH", "fetch-detail");
+        repository.save(product);
+        entityManager.flush();
+        entityManager.clear();
+
+        Product reloaded = repository.findActiveBySlug("fetch-detail").orElseThrow();
+
+        assertEquals(Set.of("Family", "Strategy"), reloaded.categories);
+        assertEquals(Set.of("classic", "trade"), reloaded.tags);
+    }
+
+    @Test
+    @TestTransaction
     void duplicateSkuIsRejected() {
         repository.save(requiredProduct("BGG-US2-DUP-SKU", "dup-sku-a"));
         entityManager.flush();

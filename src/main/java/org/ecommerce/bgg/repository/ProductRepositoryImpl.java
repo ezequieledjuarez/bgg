@@ -31,7 +31,10 @@ public class ProductRepositoryImpl implements ProductRepository {
 
     @Override
     public Optional<Product> findActiveBySlug(String slug) {
-        return Product.<Product>find("slug = ?1 and active = true", slug).firstResultOptional();
+        return Product.<Product>find(
+                "select distinct p from Product p left join fetch p.categories "
+                        + "left join fetch p.tags where p.slug = ?1 and p.active = true",
+                slug).firstResultOptional();
     }
 
     @Override

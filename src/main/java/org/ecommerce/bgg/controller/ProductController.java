@@ -3,6 +3,7 @@ package org.ecommerce.bgg.controller;
 import jakarta.ws.rs.DefaultValue;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.MediaType;
@@ -14,6 +15,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponses;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 import org.ecommerce.bgg.dto.PageResponse;
 import org.ecommerce.bgg.dto.ProblemDetailResponse;
+import org.ecommerce.bgg.dto.ProductDetailResponse;
 import org.ecommerce.bgg.dto.ProductSummaryResponse;
 import org.ecommerce.bgg.service.ProductService;
 
@@ -25,6 +27,27 @@ public class ProductController {
 
     public ProductController(ProductService service) {
         this.service = service;
+    }
+
+    @GET
+    @Path("/{slug}")
+    @Produces(MediaType.APPLICATION_JSON)
+    @Operation(
+            summary = "Get an active product by slug",
+            description = "Returns the public detail of one active product. "
+                    + "Unknown and inactive slugs return the same not-found problem. "
+                    + "No authentication is required.")
+    @APIResponses({
+            @APIResponse(responseCode = "200", description = "The public detail of an active product"),
+            @APIResponse(
+                    responseCode = "404",
+                    description = "No active product matches the slug",
+                    content = @Content(
+                            mediaType = "application/problem+json",
+                            schema = @Schema(implementation = ProblemDetailResponse.class)))
+    })
+    public ProductDetailResponse detail(@PathParam("slug") String slug) {
+        return service.findPublicBySlug(slug);
     }
 
     @GET

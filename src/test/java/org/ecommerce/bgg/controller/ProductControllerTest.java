@@ -100,6 +100,89 @@ class ProductControllerTest {
     }
 
     @Test
+    void detailReturnsActiveProductShapeWithoutInternalFields() {
+        persist(fullProduct());
+
+        given()
+                .when().get("/api/v1/products/catan")
+                .then()
+                .statusCode(200)
+                .body("id", notNullValue())
+                .body("slug", is("catan"))
+                .body("name", is("Catan"))
+                .body("description", is("Trade, build, settle."))
+                .body("price", is(39.95f))
+                .body("stock", is(12))
+                .body("publisher", is("Kosmos"))
+                .body("publicationYear", is(1995))
+                .body("minPlayers", is(3))
+                .body("maxPlayers", is(4))
+                .body("playingTimeMinutes", is(60))
+                .body("weightGrams", is(1000))
+                .body("language", is("es"))
+                .body("categories", contains("Family", "Strategy"))
+                .body("tags", contains("classic", "trade"))
+                .body("sku", nullValue())
+                .body("active", nullValue())
+                .body("createdAt", nullValue())
+                .body("updatedAt", nullValue());
+    }
+
+    @Test
+    void detailHandlesAbsentOptionalFields() {
+        persist(product("SKU-MIN-DETAIL", "minimal-detail", "Minimal", "10.00", true));
+
+        given()
+                .when().get("/api/v1/products/minimal-detail")
+                .then()
+                .statusCode(200)
+                .body("description", nullValue())
+                .body("publisher", nullValue())
+                .body("publicationYear", nullValue())
+                .body("minPlayers", nullValue())
+                .body("maxPlayers", nullValue())
+                .body("playingTimeMinutes", nullValue())
+                .body("language", nullValue())
+                .body("categories", hasSize(0))
+                .body("tags", hasSize(0));
+    }
+
+    @Test
+    void detailReturnsNotFoundForUnknownSlug() {
+        given()
+                .when().get("/api/v1/products/does-not-exist")
+                .then()
+                .statusCode(404)
+                .contentType(containsString("application/problem+json"))
+                .body("status", is(404))
+                .body("title", is("Not Found"))
+                .body("detail", is("Product not found"))
+                .body("instance", notNullValue())
+                .body("id", nullValue())
+                .body("slug", nullValue());
+    }
+
+    @Test
+    void detailReturnsNotFoundForInactiveProduct() {
+        Product inactive = fullProduct();
+        inactive.sku = "SKU-RETIRED";
+        inactive.slug = "retired";
+        inactive.active = false;
+        persist(inactive);
+
+        given()
+                .when().get("/api/v1/products/retired")
+                .then()
+                .statusCode(404)
+                .contentType(containsString("application/problem+json"))
+                .body("status", is(404))
+                .body("title", is("Not Found"))
+                .body("detail", is("Product not found"))
+                .body("id", nullValue())
+                .body("slug", nullValue());
+    }
+
+    @Test
     void returnsEmptyPageWhenCatalogIsEmpty() {
         given()
                 .when().get("/api/v1/products")
