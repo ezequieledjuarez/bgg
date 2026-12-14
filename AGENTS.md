@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Single-module Quarkus 4.0.1 REST app on Java 25, using Hibernate ORM Panache and PostgreSQL. Package root is `org.ecommerce.bgg`; current code includes the product persistence slice (`model/Product`, `repository/ProductRepository*`), the public browse endpoint (`GET /api/v1/products`) with search and filters, and product detail by slug (`GET /api/v1/products/{slug}`); admin and authenticated endpoints do not exist yet. This repo is the products service of a Podman-only microservices portfolio; shared skills live in the sibling `bgg-platform` repo and are loaded through `opencode.json`. Shared subagents are installed under `.opencode/agent/`.
+Single-module Quarkus 4.0.1 REST app on Java 25, using Hibernate ORM Panache and PostgreSQL. Package root is `org.ecommerce.bgg`; current code includes the product persistence slice (`model/Product`, `repository/ProductRepository*`), the public browse endpoint (`GET /api/v1/products`) with search and filters, product detail by slug (`GET /api/v1/products/{slug}`), and the protected admin CRUD/archive API (`/api/v1/admin/products`) guarded by the Keycloak realm role `catalog-admin`. This repo is the products service of a Podman-only microservices portfolio; shared skills live in the sibling `bgg-platform` repo and are loaded through `opencode.json`. Shared subagents are installed under `.opencode/agent/`.
 
 ## Ponytail discipline
 All code, tests and agent work follows the platform ruleset in `../bgg-platform/.opencode/skills/ponytail/SKILL.md`: read first, make the smallest complete change, reuse before adding, and skip speculative layers, options and dependencies. Never cut validation, error handling, security, accessibility or explicit requirements. Add one small test for new non-trivial logic and mark deliberate limits with `// ponytail: <limit>, <when to upgrade>`.
@@ -27,7 +27,7 @@ All code, tests and agent work follows the platform ruleset in `../bgg-platform/
 - Podman only; do not use Docker. Quarkus Dev Services/Testcontainers talk to Podman through its Docker-compatible socket. Start it with `systemctl --user enable podman.socket --now` (or `podman system service --time=0 unix://${XDG_RUNTIME_DIR}/podman/podman.sock &`), then `source scripts/podman-env.sh`, which exports `DOCKER_HOST` and `TESTCONTAINERS_RYUK_DISABLED=true`. Without a reachable socket, `./mvnw test` fails during augmentation with `Previous attempts to find a Docker environment failed`.
 - `./mvnw package -DskipTests` works without Podman. Native builds do not: the `native` profile sets `quarkus.native.container-build=true` and `quarkus.native.container-runtime=podman`, so they need Podman and roughly 4-8 GB of RAM.
 - If `./mvnw` aborts with `Failed to validate Maven distribution SHA-256`, the machine has no `unzip`: the wrapper falls back to the `.tar.gz` distribution but validates it against the `.zip`-only `distributionSha256Sum` in `.mvn/wrapper/maven-wrapper.properties`. Install `unzip` or use a system Maven.
-- `src/main/resources/application.properties` configures PostgreSQL, Flyway (`db/migration`, plus `db/dev` in dev) and the `dev`/`prod` datasources; `test` uses Dev Services.
+- `src/main/resources/application.properties` configures PostgreSQL, Flyway (`db/migration`, plus `db/dev` in dev) and the `dev`/`prod` datasources; `test` uses Dev Services. OIDC uses Keycloak at `http://localhost:8180/realms/bgg` in dev and `OIDC_AUTH_SERVER_URL` in prod; `test` disables OIDC and uses `@TestSecurity`.
 - `model/Product` is the reference persistence model: extends `PanacheEntityBase` with an explicit identity id, maps `Set<String>` element collections and lifecycle timestamps, and is accessed only from `repository/ProductRepositoryImpl` (see the persistence skill).
 - Container files live in `src/main/docker/Containerfile.*`; Podman builds them as-is. `.containerignore` (not `.dockerignore`) controls the build context.
 
@@ -52,6 +52,6 @@ Shared subagents from `bgg-platform` are installed in `.opencode/agent/`:
 Refresh them with `../bgg-platform/scripts/install-agents.sh .` from this repo.
 
 <!-- SPECKIT START -->
-Current implementation plan: `specs/004-product-detail/plan.md`
+Current implementation plan: `specs/005-admin-product-management/plan.md`
 (see also `research.md`, `data-model.md` and `quickstart.md` in that directory).
 <!-- SPECKIT END -->
