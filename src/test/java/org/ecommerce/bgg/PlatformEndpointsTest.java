@@ -31,4 +31,13 @@ class PlatformEndpointsTest {
                 .then()
                 .statusCode(200);
     }
+
+    @Test
+    void swaggerUiEndpointIsAvailable() {
+        given()
+                .redirects().follow(true)
+                .when().get("/q/swagger-ui")
+                .then()
+                .statusCode(200);
+    }
 }
