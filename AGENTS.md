@@ -52,6 +52,6 @@ Shared subagents from `bgg-platform` are installed in `.opencode/agent/`:
 Refresh them with `../bgg-platform/scripts/install-agents.sh .` from this repo.
 
 <!-- SPECKIT START -->
-Current implementation plan: `specs/005-admin-product-management/plan.md`
-(see also `research.md`, `data-model.md` and `quickstart.md` in that directory).
+Current implementation plan: `specs/006-products-contracts-observability/plan.md`
+(see also `research.md` and `quickstart.md` in that directory).
 <!-- SPECKIT END -->
